@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amesbury Wind Lab</title>
+  <link rel="icon" type="image/png" href="assets/amesbury-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      const saved = localStorage.getItem('windlab_theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=8" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img class="brand-logo" src="assets/amesbury-logo.png" alt="Amesbury High School Redhawks logo" width="28" height="28" />
+        <h1 class="brand-title">Amesbury Wind Lab</h1>
+      </div>
+
+      <nav class="dashboard-tabs" role="tablist" aria-label="Dashboards">
+        <button
+          id="tab-data"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-data"
+          data-tab="data"
+        >
+          <span>Class Data</span>
+        </button>
+        <button
+          id="tab-designer"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-designer"
+          data-tab="designer"
+        >
+          <span>Turbine Designer</span>
+        </button>
+      </nav>
+
+      <div class="topbar-controls">
+        <label class="unit-select-wrap" title="Measurement unit recorded by your class">
+          <span class="sr-only">Output Unit</span>
+          <select id="unit-select" class="unit-select">
+            <option value="mW">Unit: mW</option>
+            <option value="V">Unit: V</option>
+            <option value="RPM">Unit: RPM</option>
+          </select>
+        </label>
+        <button
+          id="btn-theme-toggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Toggle dark mode"
+          title="Switch theme"
+        >
+          <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- ===================================================================== -->
+    <!-- DASHBOARD 1: CLASS DATA                                               -->
+    <!-- ===================================================================== -->
+    <section id="panel-data" class="dashboard-panel active" role="tabpanel" aria-labelledby="tab-data">
+      <div class="lab-grid">
+        <!-- Left Column: Visual Stage & Unified Summary (mirrors Turbine Designer) -->
+        <div class="lab-visuals">
+          <div class="panel stage-panel">
+            <div class="panel-header row">
+              <div>
+                <h2 class="stage-heading">Performance Surface</h2>
+              </div>
+              <div class="heatmap-legend">
+                <span class="legend-item"><span class="dot angle-dot"></span>Angle</span>
+                <span class="legend-item"><span class="dot length-dot"></span>Length</span>
+                <span class="legend-item"><span class="dot peak-dot"></span>Peak</span>
+              </div>
+            </div>
+
+            <!-- Unified Readout Bar (mirrors Designer prediction-bar) -->
+            <div class="prediction-bar data-summary-bar">
+              <div class="pred-primary">
+                <span class="metric-label">Modeled peak</span>
+                <div class="pred-number-row">
+                  <span id="kpi-opt-output" class="pred-number mono">—</span>
+                </div>
+                <span class="summary-sub mono" id="kpi-opt-length">Waiting for data</span>
+              </div>
+              <div class="pred-scaled">
+                <div class="pred-scaled-cell">
+                  <span class="metric-label">Trials</span>
+                  <div class="pred-scaled-val mono" id="kpi-count">0</div>
+                </div>
+                <div class="pred-scaled-cell">
+                  <span class="metric-label">Model fit</span>
+                  <div class="pred-scaled-val mono" id="kpi-r2">—</div>
+                </div>
+                <div class="pred-scaled-cell">
+                  <span class="metric-label">Full-scale size</span>
+                  <div class="pred-scaled-val mono" id="scale-blade-len">—</div>
+                </div>
+                <div class="pred-scaled-cell">
+                  <span class="metric-label" id="scale-output-label">Full-scale power</span>
+                  <div class="pred-scaled-val mono accent" id="scale-power-out">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="heatmap-wrap">
+              <canvas id="heatmap-canvas" class="heatmap-canvas"></canvas>
+              <div id="heatmap-tooltip" class="heatmap-tooltip hidden"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Record Trial Controls (mirrors Blade Design) -->
+        <aside class="panel controls-panel form-panel">
+          <div class="panel-header compact">
+            <h2 class="controls-title">Record Trial</h2>
+          </div>
+
+          <form id="trial-form" class="trial-form">
+            <div class="field-group">
+              <label>Variable changed</label>
+              <div class="segmented-radio" role="radiogroup" aria-label="Experiment variable">
+                <label class="seg-option">
+                  <input type="radio" name="trial-type" value="angle" checked />
+                  <span>Angle</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="trial-type" value="length" />
+                  <span>Blade length</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="trial-type" value="combined" />
+                  <span>Both</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="input-angle">Blade angle (°)</label>
+                <input id="input-angle" class="mono" type="number" min="0" max="90" step="0.5" placeholder="20" required />
+              </div>
+              <div class="field-group">
+                <label for="input-length">Blade length (cm)</label>
+                <input id="input-length" class="mono" type="number" min="5" max="40" step="0.5" placeholder="16" required />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="input-output">Measured output (<span class="unit-label">mW</span>)</label>
+              <input id="input-output" class="mono" type="number" min="0" step="0.1" placeholder="46.5" required />
+            </div>
+
+            <div class="field-row">
+              <div class="field-group">
+                <label for="input-team">Student or group</label>
+                <input id="input-team" type="text" maxlength="40" placeholder="Optional" />
+              </div>
+              <div class="field-group">
+                <label for="input-notes">Notes</label>
+                <input id="input-notes" type="text" maxlength="80" placeholder="Optional" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Add trial</button>
+          </form>
+
+          <div class="divider"></div>
+
+          <div class="actions-grid">
+            <button id="btn-export-csv" class="btn btn-outline btn-sm" type="button">Export CSV</button>
+            <label class="btn btn-outline btn-sm file-btn">
+              Import CSV
+              <input id="input-import-csv" type="file" accept=".csv,text/csv" hidden />
+            </label>
+            <button id="btn-load-sample" class="btn btn-outline btn-sm" type="button">Load sample</button>
+            <button id="btn-clear-all" class="btn btn-danger-outline btn-sm" type="button">Clear all</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Experiment Log Table (mirrors Finalized Designs) -->
+      <div class="panel table-panel">
+        <div class="panel-header row">
+          <div>
+            <h2 class="section-heading">Experiment Log</h2>
+          </div>
+          <div class="table-filters">
+            <select id="filter-type" class="select-sm" aria-label="Filter by experiment type">
+              <option value="all">All types</option>
+              <option value="angle">Angle only</option>
+              <option value="length">Blade length only</option>
+              <option value="combined">Combined only</option>
+            </select>
+            <input id="filter-search" type="search" class="input-sm" placeholder="Search" />
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th class="text-right">Angle</th>
+                <th class="text-right">Length</th>
+                <th class="text-right">Measured</th>
+                <th class="text-right">Model est.</th>
+                <th class="text-right">Scaled blade</th>
+                <th class="text-right" id="th-scaled-output">Scaled power</th>
+                <th>Group and notes</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trials-tbody"></tbody>
+          </table>
+          <div id="empty-trials-state" class="empty-state hidden">
+            <p><strong>No trials recorded</strong></p>
+            <p>Enter your class measurements on the right, or load the sample dataset to preview</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- DASHBOARD 2: TURBINE DESIGNER                                         -->
+    <!-- ===================================================================== -->
+    <section id="panel-designer" class="dashboard-panel" role="tabpanel" aria-labelledby="tab-designer">
+      <div class="designer-grid">
+        <!-- Left Column: Live Visual & Prediction -->
+        <div class="panel stage-panel">
+          <div class="panel-header row">
+            <div>
+              <h2 id="stage-design-title">Design 1</h2>
+            </div>
+          </div>
+
+          <div class="prediction-bar">
+            <div class="pred-primary">
+              <span class="metric-label" id="designer-pred-label">Predicted power</span>
+              <div class="pred-number-row">
+                <span id="pred-output-value" class="pred-number mono">0</span>
+              </div>
+            </div>
+            <div class="pred-scaled">
+              <div class="pred-scaled-cell">
+                <span class="metric-label">Rotor diameter</span>
+                <div class="pred-scaled-val mono" id="designer-rotor-diam">—</div>
+              </div>
+              <div class="pred-scaled-cell">
+                <span class="metric-label">Swept area</span>
+                <div class="pred-scaled-val mono" id="designer-swept-area">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="turbine-visual-container" class="turbine-stage"></div>
+        </div>
+
+        <!-- Right Column: Controls -->
+        <aside class="panel controls-panel">
+          <div class="panel-header compact">
+            <h2 class="controls-title">Blade Design</h2>
+          </div>
+
+          <div class="field-group">
+            <input id="design-name" type="text" maxlength="36" value="" placeholder="Design name" aria-label="Design name" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-angle">Blade pitch angle</label>
+              <div class="slider-num-wrap">
+                <input id="num-angle" type="number" min="0" max="90" step="1" value="22" class="slider-num mono" />
+                <span class="mono">°</span>
+              </div>
+            </div>
+            <input id="slider-angle" type="range" min="0" max="90" step="1" value="22" class="range-input" />
+            <div class="vernier-ruler" id="angle-tested-ticks"></div>
+            <div class="slider-scale mono">
+              <span>0°</span>
+              <span>30°</span>
+              <span>60°</span>
+              <span>90°</span>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="slider-length">Blade length</label>
+              <div class="slider-num-wrap">
+                <input id="num-length" type="number" min="12.5" max="100" step="0.5" value="45" class="slider-num mono" />
+                <span class="mono">m</span>
+              </div>
+            </div>
+            <input id="slider-length" type="range" min="12.5" max="100" step="0.5" value="45" class="range-input" />
+            <div class="vernier-ruler" id="length-tested-ticks"></div>
+            <div class="slider-scale mono">
+              <span>12.5 m</span>
+              <span>40 m</span>
+              <span>70 m</span>
+              <span>100 m</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label>Blade color</label>
+            <div class="color-swatches" id="color-swatches" role="radiogroup" aria-label="Blade color">
+              <button type="button" class="swatch active" data-color="#15803d" style="--swatch:#15803d" aria-label="Forest Green"></button>
+              <button type="button" class="swatch" data-color="#1d4ed8" style="--swatch:#1d4ed8" aria-label="Blueprint Blue"></button>
+              <button type="button" class="swatch" data-color="#0f766e" style="--swatch:#0f766e" aria-label="Teal"></button>
+              <button type="button" class="swatch" data-color="#b45309" style="--swatch:#b45309" aria-label="Ochre"></button>
+              <button type="button" class="swatch" data-color="#be123c" style="--swatch:#be123c" aria-label="Crimson"></button>
+              <button type="button" class="swatch" data-color="#475569" style="--swatch:#475569" aria-label="Slate"></button>
+            </div>
+          </div>
+
+          <div class="designer-actions">
+            <button id="btn-save-design" type="button" class="btn btn-primary btn-full">Save finalized design</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Finalized Designs Comparison & Gallery -->
+      <div class="panel gallery-panel">
+        <div class="panel-header row">
+          <div>
+            <h2 class="section-heading">Finalized Designs</h2>
+          </div>
+          <button id="btn-clear-designs" type="button" class="btn btn-outline btn-sm">Clear gallery</button>
+        </div>
+
+        <div id="comparison-chart" class="comparison-chart"></div>
+        <div id="designs-grid" class="designs-grid"></div>
+        <div id="empty-designs-state" class="empty-state hidden">
+          <p><strong>No finalized designs</strong></p>
+          <p>Adjust the parameters above and save a design to compare configurations</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="confirm-dialog">
+    <form method="dialog" class="dialog-body">
+      <h3 id="confirm-dialog-title">Confirm action</h3>
+      <p id="confirm-dialog-message">Are you sure you want to continue?</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn btn-outline btn-sm" type="submit">Cancel</button>
+        <button id="confirm-dialog-ok" value="confirm" class="btn btn-danger btn-sm" type="submit">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js?v=9"></script>
+</body>
+</html>
